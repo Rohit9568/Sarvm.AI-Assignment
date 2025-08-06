@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🚌 Bus Boarding Sequence Generator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>🚌 Bus Boarding Sequence Generator</h1>
+
+    <p>
+      📂 Upload a CSV file or manually enter bookings.<br>
+      <strong>CSV Format:</strong> File should contain columns <code>Booking_ID</code> and <code>Seats</code>.<br>
+      <strong>Seats Format:</strong> Acceptable format is comma-separated (e.g., <code>A1,B2,C3</code>), using seat labels from A1–D20.
+    </p>
+
+    <!-- CSV Upload -->
+    <form id="uploadForm">
+      <input type="file" id="fileInput" name="file" accept=".csv" />
+      <button type="submit">📂 Upload CSV</button>
+    </form>
+
+    <!-- Manual Entry -->
+    <h2>📝 Manual Entry</h2>
+    <input type="number" id="manualBookingId" placeholder="Booking ID (e.g. 101)" />
+    <input type="text" id="manualSeats" placeholder="Seats (e.g., A1,B2)" />
+    <div>
+      <button id="addManualBtn">➕ Add Entry</button>
+      <button id="clearBtn" style="margin-left: 10px; background-color: #e74c3c;">❌ Clear All</button>
+    </div>
+
+    <!-- Errors -->
+    <div id="error" class="error"></div>
+
+    <!-- Results -->
+    <div id="result">
+      <h2>📋 Boarding Sequence</h2>
+      <button id="downloadBtn" disabled>⬇ Download CSV</button>
+      <table id="sequenceTable">
+        <thead>
+          <tr><th>Seq</th><th>Booking ID</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- Layout -->
+    <div class="layout">
+      <h2>🪑 Bus Seat Layout</h2>
+      <pre>
+A1  B1  C1  D1
+A2  B2  C2  D2
+A3  B3  C3  D3
+...
+A20 B20 C20 D20
+      </pre>
+    </div>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>
