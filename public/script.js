@@ -1,6 +1,6 @@
 let manualData = [];
 
-document.getElementById('uploadForm').addEventListener('submit', function(e) {
+document.getElementById('uploadForm').addEventListener('submit', function (e) {
   e.preventDefault();
   const fileInput = document.getElementById('fileInput');
   const errorDiv = document.getElementById('error');
@@ -9,7 +9,7 @@ document.getElementById('uploadForm').addEventListener('submit', function(e) {
 
   errorDiv.textContent = '';
   tableBody.innerHTML = '';
-  manualData = []; // Reset manual data on new upload
+  manualData = [];
 
   const file = fileInput.files[0];
   if (!file) {
@@ -24,17 +24,17 @@ document.getElementById('uploadForm').addEventListener('submit', function(e) {
     method: 'POST',
     body: formData
   })
-  .then(res => {
-    if (!res.ok) throw new Error('Invalid CSV file format');
-    return res.json();
-  })
-  .then(data => {
-    manualData = data;
-    renderManualTable();
-  })
-  .catch(err => {
-    errorDiv.textContent = err.message;
-  });
+    .then(res => {
+      if (!res.ok) throw new Error('Invalid CSV file format');
+      return res.json();
+    })
+    .then(data => {
+      manualData = data;
+      renderManualTable();
+    })
+    .catch(err => {
+      errorDiv.textContent = err.message;
+    });
 });
 
 document.getElementById('addManualBtn').addEventListener('click', () => {
@@ -46,42 +46,54 @@ document.getElementById('addManualBtn').addEventListener('click', () => {
   const seats = seatsInput.value.trim();
 
   if (!bookingId || !seats) {
-    errorDiv.textContent = 'Please enter both Booking ID and Seats.';
+    errorDiv.textContent = '❗ Please enter both Booking ID and Seats.';
     return;
   }
 
   if (!/^\d+$/.test(bookingId)) {
-    errorDiv.textContent = 'Booking ID must be a number.';
+    errorDiv.textContent = '❗ Booking ID must be a number.';
     return;
   }
 
   if (!/^([A-D]\d{1,2})(,\s*[A-D]\d{1,2})*$/i.test(seats)) {
-    errorDiv.textContent = 'Seats must be comma-separated like A1,B2.';
+    errorDiv.textContent = '❗ Seats must be comma-separated like A1,B2.';
     return;
   }
 
-  const seatList = seats.split(',').map(s => s.trim());
-  let minRow = Infinity;
-  seatList.forEach(seat => {
-    const match = seat.match(/[A-D](\d+)/i);
-    if (match) {
-      minRow = Math.min(minRow, parseInt(match[1]));
-    }
-  });
+  fetch('/manual', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      Booking_ID: bookingId,
+      Seats: seats,
+      existingEntries: manualData
+    })
+  })
+    .then(res => {
+      if (!res.ok) {
+        return res.json().then(err => {
+          throw new Error(err.error || 'Server error');
+        });
+      }
+      return res.json();
+    })
+    .then(newEntry => {
+      manualData.push({
+        bookingId: newEntry.bookingId,
+        minRow: newEntry.minRow
+      });
 
-  manualData.push({ bookingId: parseInt(bookingId), minRow });
+      manualData.sort((a, b) => b.minRow - a.minRow || a.bookingId - b.bookingId);
+      renderManualTable();
 
-  manualData.sort((a, b) => {
-    const rowDiff = b.minRow - a.minRow;
-    if (rowDiff !== 0) return rowDiff;
-    return a.bookingId - b.bookingId;
-  });
-
-  renderManualTable();
-  idInput.value = '';
-  seatsInput.value = '';
-  errorDiv.textContent = '✔️ Entry added.';
-  setTimeout(() => errorDiv.textContent = '', 2000);
+      idInput.value = '';
+      seatsInput.value = '';
+      errorDiv.textContent = '✔️ Entry added.';
+      setTimeout(() => errorDiv.textContent = '', 2000);
+    })
+    .catch(err => {
+      errorDiv.textContent = `❗ ${err.message}`;
+    });
 });
 
 function renderManualTable() {
@@ -95,20 +107,16 @@ function renderManualTable() {
   });
 
   const downloadBtn = document.getElementById('downloadBtn');
-  if (manualData.length === 0) {
-    downloadBtn.disabled = true;
-  } else {
-    downloadBtn.disabled = false;
-    downloadBtn.onclick = () => {
-      const encoded = encodeURIComponent(JSON.stringify(
-        manualData.map((r, index) => ({
-          seq: index + 1,
-          bookingId: r.bookingId
-        }))
-      ));
-      window.location.href = '/download?data=' + encoded;
-    };
-  }
+  downloadBtn.disabled = manualData.length === 0;
+  downloadBtn.onclick = () => {
+    const encoded = encodeURIComponent(JSON.stringify(
+      manualData.map((r, index) => ({
+        seq: index + 1,
+        bookingId: r.bookingId
+      }))
+    ));
+    window.location.href = '/download?data=' + encoded;
+  };
 }
 
 document.getElementById('clearBtn').addEventListener('click', () => {

@@ -14,7 +14,7 @@ app.use(express.json());
 
 const upload = multer({ dest: 'uploads/' });
 
-// Helper: Extract the closest row number from seat list
+// Extract minimum row number from seat list
 function getMinSeatRow(seats) {
   let minRow = Infinity;
   const regex = /^[A-D](\d{1,2})$/i;
@@ -38,12 +38,10 @@ app.post('/upload', upload.single('file'), (req, res) => {
       try {
         const bookingId = parseInt(data['Booking_ID']);
         const seatsRaw = data['Seats'];
-
         if (!bookingId || !seatsRaw || typeof seatsRaw !== 'string') throw new Error("Missing/invalid data");
 
         const seats = seatsRaw.split(',').map(s => s.trim().toUpperCase());
         const minRow = getMinSeatRow(seats);
-
         if (!isFinite(minRow)) throw new Error("No valid seat rows found");
 
         results.push({ bookingId, seats, minRow });
@@ -54,14 +52,27 @@ app.post('/upload', upload.single('file'), (req, res) => {
     .on('end', () => {
       fs.unlinkSync(req.file.path); // Delete temp file
 
-      results.sort((a, b) => {
+      // ✅ Allow max 2 entries per Booking ID
+      const bookingCount = {};
+      const filtered = [];
+      for (const entry of results) {
+        const id = entry.bookingId;
+        bookingCount[id] = (bookingCount[id] || 0);
+        if (bookingCount[id] < 2) {
+          bookingCount[id]++;
+          filtered.push(entry);
+        }
+      }
+
+      filtered.sort((a, b) => {
         const rowDiff = b.minRow - a.minRow;
         return rowDiff !== 0 ? rowDiff : a.bookingId - b.bookingId;
       });
 
-      const final = results.map((r, index) => ({
+      const final = filtered.map((r, index) => ({
         seq: index + 1,
-        bookingId: r.bookingId
+        bookingId: r.bookingId,
+        minRow: r.minRow
       }));
 
       res.json(final);
@@ -71,25 +82,23 @@ app.post('/upload', upload.single('file'), (req, res) => {
 // ========== Manual Entry Route ==========
 app.post('/manual', (req, res) => {
   try {
-    const { Booking_ID, Seats } = req.body;
+    const { Booking_ID, Seats, existingEntries = [] } = req.body;
 
     if (!Booking_ID || !Seats) throw new Error('Missing fields');
 
     const bookingId = parseInt(Booking_ID);
     const seats = Seats.split(',').map(s => s.trim().toUpperCase());
     const minRow = getMinSeatRow(seats);
-
     if (!isFinite(minRow)) throw new Error('No valid seat format');
 
-    const data = [{ bookingId, seats, minRow }];
+    // ✅ Count how many times Booking ID already exists
+    const count = existingEntries.filter(entry => parseInt(entry.bookingId) === bookingId).length;
+    if (count >= 1) {
+      return res.status(400).json({ error: `Booking ID ${bookingId} already exists once.` });
+    }
 
-    const sorted = data.sort((a, b) => b.minRow - a.minRow || a.bookingId - b.bookingId);
-    const final = sorted.map((r, index) => ({
-      seq: index + 1,
-      bookingId: r.bookingId
-    }));
-
-    res.json(final);
+    // ✅ Return minRow for frontend sorting
+    res.json({ bookingId, minRow });
   } catch (err) {
     console.error("❌ Manual Entry Error:", err.message);
     res.status(400).json({ error: 'Invalid manual input' });
